@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+  >
+
+  <title>
+    Scanner QR Absensi Siswa
+  </title>
+
+
+  <!-- LIBRARY QR SCANNER -->
+
+  <script
+    src="https://unpkg.com/html5-qrcode"
+    type="text/javascript"
+  ></script>
+
+
+  <style>
+
+    * {
+      box-sizing: border-box;
+    }
+
+
+    body {
+
+      margin: 0;
+
+      min-height: 100vh;
+
+      background:
+        linear-gradient(
+          135deg,
+          #eff6ff,
+          #f8fafc
+        );
+
+      font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+
+      color:
+        #1e293b;
+
+    }
+
+
+    .container {
+
+      width: 100%;
+
+      max-width: 600px;
+
+      margin:
+        auto;
+
+      padding:
+        20px;
+
+    }
+
+
+    .card {
+
+      background:
+        white;
+
+      border-radius:
+        20px;
+
+      padding:
+        20px;
+
+      box-shadow:
+        0 10px 35px
+        rgba(
+          0,
+          0,
+          0,
+          .10
+        );
+
+    }
+
+
+    h1 {
+
+      text-align:
+        center;
+
+      font-size:
+        23px;
+
+      margin:
+        0 0 5px;
+
+    }
+
+
+    .subtitle {
+
+      text-align:
+        center;
+
+      color:
+        #64748b;
+
+      font-size:
+        13px;
+
+      margin-bottom:
+        18px;
+
+    }
+
+
+    #reader {
+
+      width:
+        100%;
+
+      min-height:
+        320px;
+
+      overflow:
+        hidden;
+
+      border-radius:
+        16px;
+
+      background:
+        #0f172a;
+
+    }
+
+
+    #reader video {
+
+      width:
+        100% !important;
+
+      border-radius:
+        16px;
+
+      object-fit:
+        cover;
+
+    }
+
+
+    #reader__scan_region {
+
+      min-height:
+        300px;
+
+    }
+
+
+    #status {
+
+      margin-top:
+        15px;
+
+      padding:
+        13px;
+
+      border-radius:
+        12px;
+
+      text-align:
+        center;
+
+      font-size:
+        14px;
+
+      background:
+        #eff6ff;
+
+      color:
+        #1d4ed8;
+
+    }
+
+
+    #status.success {
+
+      background:
+        #ecfdf5;
+
+      color:
+        #047857;
+
+    }
+
+
+    #status.error {
+
+      background:
+        #fef2f2;
+
+      color:
+        #b91c1c;
+
+    }
+
+
+    button {
+
+      width:
+        100%;
+
+      margin-top:
+        15px;
+
+      border:
+        0;
+
+      border-radius:
+        12px;
+
+      padding:
+        14px;
+
+      background:
+        #dc2626;
+
+      color:
+        white;
+
+      font-size:
+        15px;
+
+      font-weight:
+        bold;
+
+      cursor:
+        pointer;
+
+    }
+
+
+    button:hover {
+
+      background:
+        #b91c1c;
+
+    }
+
+
+    .info {
+
+      margin-top:
+        15px;
+
+      background:
+        #f8fafc;
+
+      border:
+        1px solid #e2e8f0;
+
+      border-radius:
+        12px;
+
+      padding:
+        12px;
+
+      font-size:
+        12px;
+
+      color:
+        #64748b;
+
+      line-height:
+        1.6;
+
+      text-align:
+        center;
+
+    }
+
+  </style>
+
+</head>
+
+
+<body>
+
+
+<div class="container">
+
+  <div class="card">
+
+
+    <h1>
+      ?? Scanner QR Absensi
+    </h1>
+
+
+    <div class="subtitle">
+
+      Arahkan kamera ke QR Code siswa
+
+    </div>
+
+
+    <div id="reader"></div>
+
+
+    <div id="status">
+
+      Meminta izin kamera...
+
+    </div>
+
+
+    <button
+      onclick="closeScanner()"
+    >
+
+      Tutup Scanner
+
+    </button>
+
+
+    <div class="info">
+
+      Jika browser meminta izin kamera,
+      pilih <b>Allow / Izinkan</b>.
+
+      <br>
+
+      Gunakan Google Chrome atau Microsoft Edge
+      untuk hasil terbaik.
+
+    </div>
+
+
+  </div>
+
+</div>
+
+
+<script>
+
+/* =========================================================
+   VARIABEL
+========================================================= */
+
+let scanner = null;
+
+let scanning = false;
+
+let lastCode = '';
+
+let lastScanTime = 0;
+
+
+/* =========================================================
+   STATUS
+========================================================= */
+
+function setStatus(
+  message,
+  type = ''
+) {
+
+  const el =
+    document.getElementById(
+      'status'
+    );
+
+
+  el.innerHTML =
+    message;
+
+
+  el.className =
+    '';
+
+
+  el.id =
+    'status';
+
+
+  if (type) {
+
+    el.classList.add(
+      type
+    );
+
+  }
+
+}
+
+
+/* =========================================================
+   KIRIM PESAN KE APLIKASI UTAMA
+========================================================= */
+
+function sendToParent(
+  data
+) {
+
+  try {
+
+    if (
+      window.opener &&
+      !window.opener.closed
+    ) {
+
+      window.opener.postMessage(
+        data,
+        '*'
+      );
+
+    }
+
+  } catch (e) {
+
+    console.error(
+      e
+    );
+
+  }
+
+}
+
+
+/* =========================================================
+   ESCAPE HTML
+========================================================= */
+
+function escapeHtml(
+  value
+) {
+
+  return String(
+    value || ''
+  )
+    .replace(
+      /&/g,
+      '&amp;'
+    )
+    .replace(
+      /</g,
+      '&lt;'
+    )
+    .replace(
+      />/g,
+      '&gt;'
+    )
+    .replace(
+      /"/g,
+      '&quot;'
+    )
+    .replace(
+      /'/g,
+      '&#039;'
+    );
+
+}
+
+
+/* =========================================================
+   START KAMERA
+========================================================= */
+
+async function startCamera() {
+
+  scanner =
+    new Html5Qrcode(
+      'reader'
+    );
+
+
+  const config = {
+
+    fps: 10,
+
+    qrbox:
+      function(
+        viewfinderWidth,
+        viewfinderHeight
+      ) {
+
+        const size =
+          Math.min(
+
+            Math.floor(
+              viewfinderWidth *
+              0.75
+            ),
+
+            Math.floor(
+              viewfinderHeight *
+              0.75
+            ),
+
+            320
+
+          );
+
+
+        return {
+
+          width:
+            size,
+
+          height:
+            size
+
+        };
+
+      },
+
+    aspectRatio:
+      1.0,
+
+    rememberLastUsedCamera:
+      true
+
+  };
+
+
+  /*
+   * Prioritas:
+   * kamera belakang HP
+   */
+
+  try {
+
+    await scanner.start(
+
+      {
+        facingMode: {
+          ideal:
+            'environment'
+        }
+      },
+
+      config,
+
+      onScanSuccess,
+
+      function() {}
+
+    );
+
+
+    scanning =
+      true;
+
+
+    setStatus(
+      '?? Kamera aktif — arahkan ke QR Code siswa',
+      'success'
+    );
+
+
+    sendToParent({
+
+      type:
+        'SCANNER_READY'
+
+    });
+
+
+    return;
+
+  } catch (error1) {
+
+    console.warn(
+      'Kamera environment gagal:',
+      error1
+    );
+
+  }
+
+
+  /*
+   * FALLBACK
+   * Cari semua kamera.
+   */
+
+  try {
+
+    const cameras =
+      await Html5Qrcode.getCameras();
+
+
+    if (
+      !cameras ||
+      cameras.length === 0
+    ) {
+
+      throw new Error(
+        'Tidak ada kamera yang ditemukan.'
+      );
+
+    }
+
+
+    /*
+     * Cari kamera belakang
+     */
+
+    let camera =
+      cameras.find(
+        function(c) {
+
+          const label =
+            String(
+              c.label ||
+              ''
+            ).toLowerCase();
+
+
+          return (
+            label.includes(
+              'back'
+            ) ||
+            label.includes(
+              'rear'
+            ) ||
+            label.includes(
+              'environment'
+            )
+          );
+
+        }
+      );
+
+
+    /*
+     * Jika tidak ditemukan,
+     * gunakan kamera pertama.
+     */
+
+    if (!camera) {
+
+      camera =
+        cameras[0];
+
+    }
+
+
+    await scanner.start(
+
+      camera.id,
+
+      config,
+
+      onScanSuccess,
+
+      function() {}
+
+    );
+
+
+    scanning =
+      true;
+
+
+    setStatus(
+      '?? Kamera aktif — arahkan ke QR Code siswa',
+      'success'
+    );
+
+
+    sendToParent({
+
+      type:
+        'SCANNER_READY'
+
+    });
+
+  } catch (error2) {
+
+    console.error(
+      error2
+    );
+
+
+    const message =
+      error2 &&
+      error2.message
+        ? error2.message
+        : String(
+            error2
+          );
+
+
+    setStatus(
+      '? Kamera gagal diakses:<br>' +
+      escapeHtml(
+        message
+      ),
+      'error'
+    );
+
+
+    sendToParent({
+
+      type:
+        'SCANNER_ERROR',
+
+      message:
+        message
+
+    });
+
+  }
+
+}
+
+
+/* =========================================================
+   QR BERHASIL TERBACA
+========================================================= */
+
+function onScanSuccess(
+  decodedText
+) {
+
+  const now =
+    Date.now();
+
+
+  /*
+   * Hindari pembacaan
+   * QR yang sama berkali-kali.
+   */
+
+  if (
+
+    decodedText ===
+      lastCode &&
+
+    now -
+      lastScanTime <
+      4000
+
+  ) {
+
+    return;
+
+  }
+
+
+  lastCode =
+    decodedText;
+
+  lastScanTime =
+    now;
+
+
+  const nis =
+    String(
+      decodedText
+    ).trim();
+
+
+  if (!nis) {
+
+    return;
+
+  }
+
+
+  setStatus(
+
+    '? QR TERBACA<br>' +
+    '<b>NIS: ' +
+    escapeHtml(
+      nis
+    ) +
+    '</b>',
+
+    'success'
+
+  );
+
+
+  /*
+   * Kirim hasil ke
+   * index.html Google Apps Script.
+   */
+
+  sendToParent({
+
+    type:
+      'QR_SCANNED',
+
+    nis:
+      nis,
+
+    text:
+      nis
+
+  });
+
+}
+
+
+/* =========================================================
+   STOP KAMERA
+========================================================= */
+
+async function stopCamera() {
+
+  if (
+    scanner &&
+    scanning
+  ) {
+
+    try {
+
+      await scanner.stop();
+
+    } catch (e) {
+
+      console.warn(
+        e
+      );
+
+    }
+
+  }
+
+
+  scanning =
+    false;
+
+}
+
+
+/* =========================================================
+   TUTUP SCANNER
+========================================================= */
+
+async function closeScanner() {
+
+  await stopCamera();
+
+
+  sendToParent({
+
+    type:
+      'SCANNER_CLOSED'
+
+  });
+
+
+  window.close();
+
+}
+
+
+/* =========================================================
+   MENERIMA PERINTAH DARI INDEX.HTML
+========================================================= */
+
+window.addEventListener(
+  'message',
+  function(event) {
+
+    if (
+      !event.data
+    ) {
+
+      return;
+
+    }
+
+
+    if (
+      event.data.type ===
+      'STOP_SCANNER'
+    ) {
+
+      stopCamera();
+
+    }
+
+  }
+);
+
+
+/* =========================================================
+   KETIKA HALAMAN DIBUKA
+========================================================= */
+
+window.addEventListener(
+  'load',
+  function() {
+
+    startCamera();
+
+  }
+);
+
+
+/* =========================================================
+   KETIKA HALAMAN DITUTUP
+========================================================= */
+
+window.addEventListener(
+  'beforeunload',
+  function() {
+
+    stopCamera();
+
+  }
+);
+
+</script>
+
+</body>
+
+</html>
